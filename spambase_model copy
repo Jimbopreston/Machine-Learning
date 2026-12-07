@@ -60,30 +60,85 @@ df.to_csv(OUTPUT_PATH, index=False)
 #print(df["spam"].value_counts())
 #print(df.tail())
 #print(df.info())
+# Exclude the target column
+features = df.drop(columns=["spam"])
 
+# Find identical features with different spam labels
+conflicting_labels = (
+    df.groupby(list(features.columns))["spam"]
+    .nunique()
+)
+
+conflicts = conflicting_labels[conflicting_labels > 1]
+
+#print("Conflicting feature groups:", len(conflicts)) 
+
+duplicate_count = df.duplicated().sum()
+
+#print("Original dataset shape:", df.shape)
+#print("Number of duplicate rows:", duplicate_count)
+
+# Display all duplicate occurrences
+duplicates = df[df.duplicated(keep=False)]
+
+# Check class distribution of duplicate records
+#print("\nDuplicate class distribution:")
+#print(duplicates["spam"].value_counts())
+
+
+
+#print("Before:", df.shape)
+df = df.drop_duplicates()
+#print("After:", df.shape)
 X = df.drop(columns=["spam"])
 y = df["spam"]
+#print(df["spam"].value_counts())
+#print(df["spam"].value_counts(normalize=True) * 100)
 
 # Cut 1: set aside 20% for the test set
-#random state set for reproducability stratify=y splits the classes evenly so in this dataset there are 4601 rows 
-# with 1813 being spam about 39.40% of the total data is spam
-# 920 is 20% of the dataset and there should be 363 spam and 557 non spam cases the stratify keeps the % of spam total the same so that it is roughly 60:40 in each cut of the data 
+#random state set for reproducability, stratify=y splits the classes evenly so in this dataset there are 4210 rows after removal of duplicates
+# with 1679 being spam about 39.88% of the total data is spam
+# 842 is 20% of the dataset and there should be 336 spam and 506 non spam cases the stratify keeps the % of spam total the same so that it is 60.11...:39.88... ratio which is relatively balanced
 X_temp, X_test, y_temp, y_test = train_test_split(X, y, test_size=0.2, random_state=42, stratify=y)
 
 # Cut 2: split the rest into train (60%) and validation (20%)
 X_train, X_val, y_train, y_val = train_test_split(X_temp, y_temp, test_size=0.25, random_state=42, stratify=y_temp)
-print("Train:", len(X_train), " Validation:", len(X_val), " Test:", len(X_test))
+#print("Train:", len(X_train), " Validation:", len(X_val), " Test:", len(X_test))
+
+#-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 #generation of a baseline to compare to using the most frequent result which is not spam in this case so the recall is 0.00 and the accuracy is 60.7% which alligns with the split of the data in the set
 baseline = DummyClassifier(strategy="most_frequent")
 baseline.fit(X_train, y_train)
 baseline_pred = baseline.predict(X_val)
-print("Accuracy:", round(accuracy_score(y_val, baseline_pred), 3))
-print("Recall:  ", round(recall_score(y_val, baseline_pred), 3))
 
 model = make_pipeline(StandardScaler(), LogisticRegression(max_iter=1000))
 model.fit(X_train, y_train)
 model_pred = model.predict(X_val)
 
-print("Accuracy:", round(accuracy_score(y_val, model_pred), 3))
-print("Recall:  ", round(recall_score(y_val, model_pred), 3))
+for depth in [2, 5, 7, 9]:
+    small_tree = DecisionTreeClassifier(max_depth=depth, random_state=42)
+    small_tree.fit(X_train, y_train)
+    print("max_depth", depth, "-> test accuracy", round(small_tree.score(X_val, y_val), 3))
+
+forest = RandomForestClassifier(n_estimators=200, random_state=42)
+forest.fit(X_train, y_train)
+forest_pred = forest.predict(X_val)
+
+boost = GradientBoostingClassifier(random_state=42)
+boost.fit(X_train, y_train)
+boost_pred = boost.predict(X_val)
+
+nb = GaussianNB()
+nb.fit(X_train, y_train)
+nb_pred = nb.predict(X_val)
+
+results = pd.DataFrame({
+    "Model":    ["Dummy baseline", "Logistic Regression", "Random Forest", "Gradient Boosting", "Naive Bayes" ],
+    "Accuracy": [accuracy_score(y_val, baseline_pred), accuracy_score(y_val, model_pred), accuracy_score(y_val, forest_pred), accuracy_score(y_val, boost_pred), accuracy_score(y_val, nb_pred) ],
+    "Recall":   [recall_score(y_val, baseline_pred),   recall_score(y_val, model_pred), recall_score(y_val, forest_pred), recall_score(y_val, boost_pred), recall_score(y_val, nb_pred) ],
+})
+print(results.round(3))
+#print(df.describe().T)
+
+
