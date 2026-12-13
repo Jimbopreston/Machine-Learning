@@ -312,3 +312,26 @@ for feature in features:
     fig.suptitle(f"Distribution of {feature}")
     plt.tight_layout()
     plt.show()
+
+# ============================================================
+# 10. BIVARIATE PLOTS 
+# ============================================================
+
+features = [
+    "word_freq_you",
+    "word_freq_your",
+    "char_freq_!",
+    "capital_run_length_average"
+]
+
+for feature in features:
+    plt.figure(figsize=(7, 4))
+
+    sns.boxplot(data=df, x="spam", y=feature)
+
+    plt.title(f"{feature} by Email Classification")
+    plt.xlabel("Email Classification (0 = Non-spam, 1 = Spam)")
+    plt.ylabel(feature)
+
+    plt.tight_layout()
+    plt.show()
